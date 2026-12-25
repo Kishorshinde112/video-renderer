@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+data/
+logs/
+deploy/*.tar.gz
+deploy/.env
+*.token
+*.db
+*.db-wal
+*.db-shm
+application_default_credentials.json

@@ -1,0 +1,21 @@
+services:
+  sensenova-v5-editor:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    container_name: sensenova-v5-editor
+    restart: unless-stopped
+    # Loopback-only host binding — expose exclusively via authorized Cloudflare Tunnel!
+    ports:
+      - "127.0.0.1:8120:8120"
+    volumes:
+      - ./data:/app/data
+      - ./logs:/app/logs
+    env_file:
+      - .env
+    networks:
+      - coolify
+
+networks:
+  coolify:
+    external: true
