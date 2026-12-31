@@ -1,0 +1,10 @@
+[Unit]
+Description=Periodic Colab GPU orphan runtime watchdog (every 5 minutes)
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=5min
+Unit=colab-orphan-watchdog.service
+
+[Install]
+WantedBy=timers.target

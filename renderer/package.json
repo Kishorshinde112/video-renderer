@@ -1,0 +1,17 @@
+{
+  "name": "video-studio",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Agent-friendly video studio: JSON spec -> HyperFrames render. REST + MCP.",
+  "scripts": {
+    "start": "node src/server.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.3",
+    "gsap": "3.15.1",
+    "hyperframes": "0.10.46",
+    "zod": "3.25.76",
+    "zod-to-json-schema": "3.25.2"
+  }
+}

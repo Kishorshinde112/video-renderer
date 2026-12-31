@@ -1,0 +1,16 @@
+[Unit]
+Description=Video Studio V5 Renderer (REST + MCP, GPU-only Colab backend)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=user
+WorkingDirectory=/opt/video-renderer/renderer
+EnvironmentFile=/etc/video-renderer/studio-v5.env
+ExecStart=/usr/bin/env bash /opt/video-renderer/renderer/start-staging.sh
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

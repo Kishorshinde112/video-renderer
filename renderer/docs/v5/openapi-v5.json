@@ -1,0 +1,1734 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Video Studio V5 REST API",
+    "version": "5.5.1-staging",
+    "description": "Video Studio V5 \u2014 Permanent Colab GPU-Only Backend (STUDIO_RENDER_BACKEND=colab, STUDIO_ALLOW_REAL_GPU=1, STUDIO_ALLOW_BLENDER=0). Supports 50 MCP tools (40 V5 + 10 legacy), automatic owner-private V5 asset bundling (ast_.../asset://.../av_...), complete timeline creation/replacement/rendering, explicit Blender CPU rejection, and separate configuration vs runtime availability.",
+    "x-phase10-audio-sfx-cues": [
+      "synth:voice",
+      "synth:pad",
+      "synth:chime",
+      "synth:click",
+      "synth:type_tick",
+      "synth:pop",
+      "synth:ui_select",
+      "synth:riser",
+      "synth:impact",
+      "synth:mech_hum",
+      "synth:whoosh_up",
+      "synth:whoosh_down",
+      "synth:send_swoosh",
+      "synth:ambient_bed"
+    ],
+    "x-phase10-motion-capabilities": [
+      "parent_id",
+      "persistent_layers",
+      "shared_object_arc_transition",
+      "motion_path_bezier",
+      "velocity_continuous_spring",
+      "word_rise",
+      "word_pop",
+      "char_rise",
+      "char_fade",
+      "typewriter",
+      "matte_mode_4",
+      "z_depth_parallax",
+      "directional_motion_blur",
+      "auto_fit_text",
+      "selection_gated_drag_ghost",
+      "cross_scene_dissolve_validator",
+      "phrase_anchor_shared_flight",
+      "atomic_phrase_handoff",
+      "frame_by_frame_collision_audit",
+      "blank_transition_gap_audit",
+      "line_reveals"
+    ]
+  },
+  "servers": [
+    {
+      "url": "http://127.0.0.1:8788",
+      "description": "Local staging server on video-render-engine"
+    },
+    {
+      "url": "https://studio-v5-staging.indiannews360.live",
+      "description": "Dedicated authenticated staging HTTPS Cloudflare Tunnel (active, separate from live v0.1 production)"
+    }
+  ],
+  "security": [
+    {
+      "ApiKeyAuth": []
+    },
+    {
+      "BearerAuth": []
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "ApiKeyAuth": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-API-Key"
+      },
+      "BearerAuth": {
+        "type": "http",
+        "scheme": "bearer"
+      },
+      "ApprovalToken": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-Studio-Approval-Token"
+      },
+      "FullPreviewToken": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-Studio-Full-Preview-Token"
+      }
+    },
+    "schemas": {
+      "ErrorEnvelope": {
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": [
+              "code",
+              "message"
+            ],
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "INVALID_INPUT",
+                  "UNAUTHENTICATED",
+                  "APPROVAL_REQUIRED",
+                  "PROJECT_NOT_FOUND",
+                  "JOB_NOT_FOUND",
+                  "STALE_REVISION",
+                  "PROJECT_BUSY",
+                  "REQUEST_CONFLICT",
+                  "PROPOSAL_EXPIRED",
+                  "INVALID_SPEC",
+                  "CONTEXT_REQUIRED",
+                  "CONTEXT_UNSUPPORTED",
+                  "FULL_PREVIEW_REQUIRED",
+                  "RATE_LIMITED",
+                  "RENDERER_UNAVAILABLE"
+                ]
+              },
+              "message": {
+                "type": "string"
+              },
+              "field": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "details": {
+                "type": "object"
+              },
+              "request_id": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "JsonPatchOp": {
+        "type": "object",
+        "required": [
+          "op",
+          "path"
+        ],
+        "properties": {
+          "op": {
+            "type": "string",
+            "enum": [
+              "add",
+              "replace",
+              "remove",
+              "test"
+            ]
+          },
+          "path": {
+            "type": "string",
+            "pattern": "^/.+"
+          },
+          "value": {}
+        }
+      },
+      "Artifact": {
+        "type": "object",
+        "properties": {
+          "artifact_id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "mp4",
+              "storyboard",
+              "frame_hashes",
+              "qc_report",
+              "audio_qc"
+            ]
+          },
+          "mime_type": {
+            "type": "string"
+          },
+          "bytes": {
+            "type": "integer"
+          },
+          "sha256": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  "paths": {
+    "/v1/health": {
+      "get": {
+        "operationId": "get_v5_health",
+        "summary": "Unauthenticated read-only V5 health & capability probe",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Healthy",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/openapi.json": {
+      "get": {
+        "operationId": "get_openapi_spec",
+        "summary": "Retrieve this OpenAPI 3.1 specification",
+        "responses": {
+          "200": {
+            "description": "OpenAPI JSON"
+          }
+        }
+      }
+    },
+    "/v1/timeline-schema": {
+      "get": {
+        "operationId": "get_timeline_schema",
+        "summary": "Return TimelineV5 JSON schema and verified capability flags (no wake)",
+        "responses": {
+          "200": {
+            "description": "Schema and capabilities"
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/timelines:validate": {
+      "post": {
+        "operationId": "validate_timeline",
+        "summary": "Validate a timeline specification without creating a project or rendering",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "schema_version",
+                  "timeline"
+                ],
+                "properties": {
+                  "schema_version": {
+                    "type": "string",
+                    "const": "5.0.0"
+                  },
+                  "timeline": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Validation result with issues, requested_renderer, scene_mix"
+          },
+          "401": {
+            "description": "UNAUTHENTICATED"
+          }
+        }
+      }
+    },
+    "/v1/projects": {
+      "post": {
+        "operationId": "create_project_v5",
+        "summary": "Create a new V5 project with stable scene/layer/object IDs",
+        "responses": {
+          "201": {
+            "description": "Created project"
+          },
+          "422": {
+            "description": "INVALID_SPEC"
+          }
+        }
+      }
+    },
+    "/v1/projects/{id}": {
+      "get": {
+        "operationId": "get_project",
+        "summary": "Read a V5 project (also lazily imports legacy 12-char IDs for owner_primary)",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Project spec, revision, scene_ids, render_active"
+          },
+          "404": {
+            "description": "PROJECT_NOT_FOUND"
+          }
+        }
+      }
+    },
+    "/v1/projects/{id}/revisions": {
+      "get": {
+        "operationId": "list_revisions",
+        "summary": "List immutable revision history",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Revision list"
+          }
+        }
+      }
+    },
+    "/v1/projects/{id}/rollback": {
+      "post": {
+        "operationId": "rollback_project",
+        "summary": "Roll back project to target_revision (creates a new revision; requires signed rollback approval token).",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Applied"
+          },
+          "403": {
+            "description": "APPROVAL_REQUIRED"
+          },
+          "409": {
+            "description": "STALE_REVISION / PROJECT_BUSY"
+          }
+        }
+      }
+    },
+    "/v1/projects/{id}/scene-edits:propose": {
+      "post": {
+        "operationId": "propose_scene_edit",
+        "summary": "Propose a non-destructive scene-relative JSON Patch and compute render impact",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "scene_id",
+                  "expected_revision",
+                  "patch"
+                ],
+                "properties": {
+                  "scene_id": {
+                    "type": "string"
+                  },
+                  "expected_revision": {
+                    "type": "string"
+                  },
+                  "patch": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/JsonPatchOp"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Proposal token, diff, impact, expires_at"
+          },
+          "409": {
+            "description": "STALE_REVISION or PROJECT_BUSY"
+          },
+          "422": {
+            "description": "INVALID_SPEC"
+          }
+        }
+      }
+    },
+    "/v1/projects/{id}/scene-previews": {
+      "post": {
+        "operationId": "render_scene_preview",
+        "summary": "Queue an idempotent isolated or in_context preview render",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Studio-Full-Preview-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "proposal_token",
+                  "scope",
+                  "request_id"
+                ],
+                "properties": {
+                  "proposal_token": {
+                    "type": "string"
+                  },
+                  "scope": {
+                    "type": "string",
+                    "enum": [
+                      "isolated",
+                      "in_context"
+                    ]
+                  },
+                  "request_id": {
+                    "type": "string"
+                  },
+                  "allow_full_timeline": {
+                    "type": "boolean",
+                    "default": false
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Queued preview job"
+          },
+          "403": {
+            "description": "APPROVAL_REQUIRED (for unauthorized full-timeline preview)"
+          },
+          "409": {
+            "description": "REQUEST_CONFLICT, PROJECT_BUSY, or STALE_REVISION"
+          },
+          "410": {
+            "description": "PROPOSAL_EXPIRED"
+          },
+          "422": {
+            "description": "CONTEXT_REQUIRED, CONTEXT_UNSUPPORTED, or FULL_PREVIEW_REQUIRED"
+          },
+          "503": {
+            "description": "RENDERER_UNAVAILABLE"
+          }
+        }
+      }
+    },
+    "/v1/projects/{id}/scene-edits:apply": {
+      "post": {
+        "operationId": "apply_scene_edit",
+        "summary": "Atomically apply an approved proposal without triggering a render",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Studio-Approval-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "proposal_token",
+                  "expected_revision"
+                ],
+                "properties": {
+                  "proposal_token": {
+                    "type": "string"
+                  },
+                  "expected_revision": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Applied revision response"
+          },
+          "403": {
+            "description": "APPROVAL_REQUIRED"
+          },
+          "409": {
+            "description": "STALE_REVISION or PROJECT_BUSY"
+          },
+          "410": {
+            "description": "PROPOSAL_EXPIRED"
+          }
+        }
+      }
+    },
+    "/v1/render-jobs/{id}": {
+      "get": {
+        "operationId": "get_render_result",
+        "summary": "Strictly read-only render job status and committed artifacts (honors Retry-After)",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Job status",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds until next poll when queued or running"
+              }
+            }
+          },
+          "404": {
+            "description": "JOB_NOT_FOUND"
+          }
+        }
+      }
+    },
+    "/v1/render-jobs/{id}/delivery": {
+      "post": {
+        "operationId": "issue_result_link",
+        "summary": "Mint an expiring single-artifact download link without rerendering",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "artifact_id"
+                ],
+                "properties": {
+                  "artifact_id": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "artifact_id, expiring url, expires_at"
+          },
+          "404": {
+            "description": "JOB_NOT_FOUND"
+          }
+        }
+      }
+    },
+    "/v1/delivery/{token}": {
+      "get": {
+        "operationId": "download_artifact",
+        "summary": "Stream a single committed artifact using its signed expiring delivery token",
+        "security": [],
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Binary artifact stream with X-Artifact-SHA256 header"
+          },
+          "401": {
+            "description": "UNAUTHENTICATED"
+          }
+        }
+      }
+    },
+    "/v1/internal/render-jobs/{id}/callback": {
+      "post": {
+        "operationId": "worker_callback",
+        "summary": "Internal HMAC-authenticated worker completion callback",
+        "security": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Studio-Callback-Timestamp",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Studio-Callback-Signature",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Committed job result"
+          },
+          "401": {
+            "description": "UNAUTHENTICATED"
+          }
+        }
+      }
+    },
+    "/v1/gpu/status": {
+      "get": {
+        "operationId": "get_gpu_status",
+        "summary": "Read-only local GPU & Colab availability status (never starts a GPU).",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "UNAUTHENTICATED"
+          }
+        }
+      }
+    },
+    "/v1/render/capabilities": {
+      "get": {
+        "operationId": "get_render_capabilities",
+        "summary": "Return truthful rendering engines, features, and backend configuration.",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "UNAUTHENTICATED"
+          }
+        }
+      }
+    },
+    "/v1/worker/status": {
+      "get": {
+        "operationId": "get_worker_status",
+        "summary": "Read-only render worker queue, active jobs, and status counts.",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "UNAUTHENTICATED"
+          }
+        }
+      }
+    },
+    "/v1/render/estimate-cost": {
+      "post": {
+        "operationId": "estimate_render_cost",
+        "summary": "Estimate Colab render duration and compute units (estimated: true).",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "INVALID_INPUT"
+          },
+          "404": {
+            "description": "PROJECT_NOT_FOUND"
+          }
+        }
+      }
+    },
+    "/v1/render-jobs/{id}/progress": {
+      "get": {
+        "operationId": "get_render_progress",
+        "summary": "Read-only job progress, heartbeat, and segment checkpoints (sets Retry-After while running).",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "description": "JOB_NOT_FOUND"
+          }
+        }
+      }
+    },
+    "/v1/render-jobs/{id}/cancel": {
+      "post": {
+        "operationId": "cancel_render",
+        "summary": "Cancel an active or queued render job owned by the caller.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "description": "JOB_NOT_FOUND"
+          }
+        }
+      }
+    },
+    "/v1/render-jobs/{id}/resume": {
+      "post": {
+        "operationId": "resume_render",
+        "summary": "Resume a failed/timed_out/cancelled job skipping completed segments.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Accepted"
+          },
+          "409": {
+            "description": "REQUEST_CONFLICT / PROJECT_BUSY"
+          },
+          "503": {
+            "description": "RENDERER_UNAVAILABLE"
+          }
+        }
+      }
+    },
+    "/v1/render-jobs/{id}/frames": {
+      "get": {
+        "operationId": "inspect_render_frames",
+        "summary": "Inspect frame hashes, keyframe timecodes, and QC report.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "description": "JOB_NOT_FOUND"
+          }
+        }
+      }
+    },
+    "/v1/render-jobs/{id}/compare": {
+      "post": {
+        "operationId": "get_frame_comparison",
+        "summary": "Compare frame hashes against baseline_job_id.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "description": "JOB_NOT_FOUND"
+          }
+        }
+      }
+    },
+    "/v1/render-jobs/{id}/metrics": {
+      "get": {
+        "operationId": "get_render_metrics",
+        "summary": "Read-only telemetry, hardware info, and cost estimate.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "description": "JOB_NOT_FOUND"
+          }
+        }
+      }
+    },
+    "/v1/cache/status": {
+      "get": {
+        "operationId": "get_cache_status",
+        "summary": "Read-only 3D plate and 2D scene cache statistics.",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "UNAUTHENTICATED"
+          }
+        }
+      }
+    },
+    "/v1/approvals/scene-edit": {
+      "post": {
+        "operationId": "issue_scene_edit_approval",
+        "summary": "Separate approval authority: mint HMAC approval_token bound to proposal fingerprint (requires studio:approval_issue).",
+        "responses": {
+          "200": {
+            "description": "Minted"
+          },
+          "403": {
+            "description": "APPROVAL_REQUIRED"
+          },
+          "409": {
+            "description": "STALE_REVISION"
+          },
+          "410": {
+            "description": "PROPOSAL_EXPIRED"
+          }
+        }
+      }
+    },
+    "/v1/approvals/full-preview": {
+      "post": {
+        "operationId": "issue_full_preview_approval",
+        "summary": "Separate approval authority: mint full_preview_token (requires studio:approval_issue).",
+        "responses": {
+          "200": {
+            "description": "Minted"
+          },
+          "403": {
+            "description": "APPROVAL_REQUIRED"
+          }
+        }
+      }
+    },
+    "/v1/approvals/rollback": {
+      "post": {
+        "operationId": "issue_rollback_approval",
+        "summary": "Separate approval authority: mint rollback approval_token (requires studio:approval_issue).",
+        "responses": {
+          "200": {
+            "description": "Minted"
+          },
+          "403": {
+            "description": "APPROVAL_REQUIRED"
+          },
+          "409": {
+            "description": "STALE_REVISION"
+          }
+        }
+      }
+    },
+    "/v1/creative/capabilities": {
+      "get": {
+        "operationId": "get_creative_capabilities",
+        "summary": "Full machine-readable creative capabilities catalog (read-only)",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/v1/storyboards": {
+      "get": {
+        "operationId": "list_storyboards",
+        "summary": "List owner-private storyboards",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "post": {
+        "operationId": "create_storyboard",
+        "summary": "Validate and persist StoryboardV5; optionally compile to editable TimelineV5 project",
+        "responses": {
+          "201": {
+            "description": "Created"
+          },
+          "422": {
+            "description": "INVALID_SPEC"
+          }
+        }
+      }
+    },
+    "/v1/storyboards:validate": {
+      "post": {
+        "operationId": "validate_storyboard",
+        "summary": "Read-only StoryboardV5 validation",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/v1/assets": {
+      "get": {
+        "operationId": "get_asset_catalog",
+        "summary": "Search owner-private assets (kind, query, tag)",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "post": {
+        "operationId": "register_asset",
+        "summary": "Upload/register owner-private asset with SHA-256 deduplication",
+        "responses": {
+          "201": {
+            "description": "Created"
+          },
+          "400": {
+            "description": "INVALID_INPUT"
+          }
+        }
+      }
+    },
+    "/v1/references:analyze": {
+      "post": {
+        "operationId": "analyze_reference",
+        "summary": "Extract pacing, palette, shot boundaries, motion, camera estimates & beats (no reconstruction)",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "description": "PROJECT_NOT_FOUND"
+          }
+        }
+      }
+    },
+    "/v1/projects/{id}/scenes/{sceneId}": {
+      "get": {
+        "operationId": "get_scene",
+        "summary": "Read a single scene specification and layer IDs",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "description": "PROJECT_NOT_FOUND"
+          }
+        }
+      }
+    },
+    "/v1/projects/{id}/scenes/{sceneId}/layers/{layerId}": {
+      "get": {
+        "operationId": "get_layer",
+        "summary": "Read a single layer specification, keyframes & constraints",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "description": "PROJECT_NOT_FOUND"
+          }
+        }
+      }
+    },
+    "/v1/projects/{id}/layer-edits:propose": {
+      "post": {
+        "operationId": "propose_layer_edit",
+        "summary": "Propose targeted non-destructive single-layer edits (returns proposal_token)",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "409": {
+            "description": "STALE_REVISION"
+          }
+        }
+      }
+    },
+    "/v1/projects/{id}/keyframe-edits:propose": {
+      "post": {
+        "operationId": "propose_keyframe_edit",
+        "summary": "Propose targeted keyframe track add/replace/remove",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "409": {
+            "description": "STALE_REVISION"
+          }
+        }
+      }
+    },
+    "/v1/projects/{id}/camera-edits:propose": {
+      "post": {
+        "operationId": "propose_camera_edit",
+        "summary": "Propose non-destructive camera/rig/fov/dof edits",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "409": {
+            "description": "STALE_REVISION"
+          }
+        }
+      }
+    },
+    "/v1/projects/{id}/audio-edits:propose": {
+      "post": {
+        "operationId": "propose_audio_edit",
+        "summary": "Propose non-destructive audio_tracks or master_audio edits (reports audio_only_remux_eligible)",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "409": {
+            "description": "STALE_REVISION"
+          }
+        }
+      }
+    },
+    "/v1/projects/{id}/revisions:compare": {
+      "post": {
+        "operationId": "compare_revisions",
+        "summary": "Compare two saved revisions of an owner project",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "description": "PROJECT_NOT_FOUND"
+          }
+        }
+      }
+    },
+    "/v1/render-jobs/{id}/inspect-frame": {
+      "post": {
+        "operationId": "inspect_frame",
+        "summary": "Extract exact frame PNG with sharpness/luma/contrast/SHA-256 metadata",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "description": "JOB_NOT_FOUND"
+          }
+        }
+      }
+    },
+    "/v1/render-jobs/{id}/inspect-range": {
+      "post": {
+        "operationId": "inspect_frame_range",
+        "summary": "Extract a labeled lossless PNG contact sheet (default 3x3, up to 36 tiles) and/or optional <=5s motion clip with synchronized audio",
+        "description": "Supports full-video sampling when contact_sheet=true and no range is supplied, frame range (start_frame/end_frame with step or sample_count), seconds range (start_seconds/end_seconds), or exact ordered frames array. Mutually exclusive selection modes are rejected with 400 INVALID_INPUT. Returns signed private delivery URL(s) and never exposes internal filesystem paths.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Render job ID"
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "contact_sheet": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "Generate a labeled lossless PNG contact sheet grid (default true). Set false to omit sheet."
+                  },
+                  "sample_count": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 36,
+                    "default": 9,
+                    "description": "Number of evenly spaced frames to sample including endpoints (default 9 -> 3x3 grid, max 36). Mutually exclusive with step and frames."
+                  },
+                  "start_frame": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "Zero-based start frame index (inclusive). Mutually exclusive with start_seconds/end_seconds and frames."
+                  },
+                  "end_frame": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "Zero-based end frame index (inclusive)."
+                  },
+                  "step": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "Legacy fixed frame stride. Mutually exclusive with sample_count and frames."
+                  },
+                  "start_seconds": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "Start timestamp in seconds. Mutually exclusive with start_frame/end_frame and frames."
+                  },
+                  "end_seconds": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "End timestamp in seconds."
+                  },
+                  "frames": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 36,
+                    "items": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "description": "Exact zero-based frame indices preserving requested order. Mutually exclusive with range/step/sample_count."
+                  },
+                  "include_clip": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Also extract an optional short <=5s MP4 motion clip."
+                  },
+                  "include_audio": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "Include synchronized source audio in the optional clip when include_clip=true."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "job_id": {
+                      "type": "string"
+                    },
+                    "start_frame": {
+                      "type": "integer"
+                    },
+                    "end_frame": {
+                      "type": "integer"
+                    },
+                    "sampled_count": {
+                      "type": "integer"
+                    },
+                    "frames": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "media": {
+                      "type": "object"
+                    },
+                    "sheet_artifact": {
+                      "type": "object",
+                      "nullable": true
+                    },
+                    "clip_artifact": {
+                      "type": "object",
+                      "nullable": true
+                    },
+                    "contact_sheet": {
+                      "type": "object",
+                      "nullable": true,
+                      "properties": {
+                        "artifact_id": {
+                          "type": "string"
+                        },
+                        "url": {
+                          "type": "string",
+                          "format": "uri"
+                        },
+                        "expires_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "mime_type": {
+                          "type": "string",
+                          "enum": [
+                            "image/png"
+                          ]
+                        },
+                        "bytes": {
+                          "type": "integer"
+                        },
+                        "sha256": {
+                          "type": "string"
+                        },
+                        "width": {
+                          "type": "integer"
+                        },
+                        "height": {
+                          "type": "integer"
+                        },
+                        "grid": {
+                          "type": "object",
+                          "properties": {
+                            "cols": {
+                              "type": "integer"
+                            },
+                            "rows": {
+                              "type": "integer"
+                            },
+                            "tile_width": {
+                              "type": "integer"
+                            },
+                            "tile_height": {
+                              "type": "integer"
+                            },
+                            "label_bar_height": {
+                              "type": "integer"
+                            }
+                          }
+                        },
+                        "fps": {
+                          "type": "object",
+                          "properties": {
+                            "rational": {
+                              "type": "string"
+                            },
+                            "value": {
+                              "type": "number"
+                            },
+                            "is_vfr": {
+                              "type": "boolean"
+                            },
+                            "timestamp_source": {
+                              "type": "string",
+                              "enum": [
+                                "rational_fps",
+                                "decoded_pts"
+                              ]
+                            }
+                          }
+                        },
+                        "frame_indices": {
+                          "type": "array",
+                          "items": {
+                            "type": "integer"
+                          }
+                        },
+                        "timestamps": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "timestamp_seconds": {
+                          "type": "array",
+                          "items": {
+                            "type": "number"
+                          }
+                        }
+                      }
+                    },
+                    "clip": {
+                      "type": "object",
+                      "nullable": true,
+                      "properties": {
+                        "artifact_id": {
+                          "type": "string"
+                        },
+                        "url": {
+                          "type": "string",
+                          "format": "uri"
+                        },
+                        "expires_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "mime_type": {
+                          "type": "string",
+                          "enum": [
+                            "video/mp4"
+                          ]
+                        },
+                        "bytes": {
+                          "type": "integer"
+                        },
+                        "sha256": {
+                          "type": "string"
+                        },
+                        "include_audio": {
+                          "type": "boolean"
+                        },
+                        "has_audio": {
+                          "type": "boolean"
+                        },
+                        "start_seconds": {
+                          "type": "number"
+                        },
+                        "duration_seconds": {
+                          "type": "number"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_INPUT (conflicting selection modes, out-of-range frames, invalid sample_count)"
+          },
+          "401": {
+            "description": "UNAUTHENTICATED"
+          },
+          "404": {
+            "description": "JOB_NOT_FOUND"
+          }
+        }
+      }
+    },
+    "/v1/render-jobs/{id}/audio-preview": {
+      "post": {
+        "operationId": "get_audio_preview",
+        "summary": "Extract short MP3 preview with clipping & A/V sync drift telemetry",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "description": "JOB_NOT_FOUND"
+          }
+        }
+      }
+    },
+    "/v1/render-jobs/{id}/quality-report": {
+      "get": {
+        "operationId": "get_quality_report",
+        "summary": "Objective QC checks strictly separated from subjective critique slot + polish pass budget",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "description": "JOB_NOT_FOUND"
+          }
+        }
+      }
+    },
+    "/v1/projects/{id}/timeline:replace": {
+      "post": {
+        "summary": "Atomically replace a saved V5 project timeline as a new revision (requires server-signed approval_token)",
+        "operationId": "replace_project_timeline"
+      }
+    },
+    "/v1/projects/{id}/renders": {
+      "post": {
+        "summary": "Queue a Colab GPU-only preview or final render for a saved V5 project (auto-bundles registered owner assets)",
+        "operationId": "render_project_v5"
+      }
+    },
+    "/v1/approvals/timeline-replace": {
+      "post": {
+        "summary": "Mint server-signed approval token for timeline:replace (requires studio:approval_issue)"
+      }
+    },
+    "/v1/approvals/project-render": {
+      "post": {
+        "summary": "Mint server-signed approval token for project final/full render (requires studio:approval_issue)"
+      }
+    },
+    "/v1/projects/{id}/render-approvals:request": {
+      "post": {
+        "summary": "Create a pending owner-private render approval request with estimated CU cost (no approval secret required, zero GPU started)",
+        "operationId": "request_render_approval"
+      }
+    },
+    "/v1/approvals/requests/{reqId}:approve": {
+      "post": {
+        "summary": "Approve a pending render approval request and return a single-use HMAC token bound to (owner, project, revision, mode, gpu, scene_ids, jti) \u2014 requires studio:approval_issue",
+        "operationId": "approve_render_request"
+      }
+    },
+    "/v1/projects/{project_id}/scenes:append": {
+      "post": {
+        "operationId": "append_scenes_v5",
+        "summary": "Append 1..60 scenes atomically with expected_revision check",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "expected_revision",
+                  "scenes"
+                ],
+                "properties": {
+                  "expected_revision": {
+                    "type": "string"
+                  },
+                  "scenes": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Scenes appended"
+          },
+          "409": {
+            "description": "Revision mismatch or duplicate scene_id"
+          }
+        }
+      }
+    },
+    "/v1/projects/{project_id}/scenes/{scene_id}": {
+      "put": {
+        "operationId": "replace_scene_v5",
+        "summary": "Replace one scene by scene_id atomically",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "scene_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "scene"
+                ],
+                "properties": {
+                  "expected_revision": {
+                    "type": "string"
+                  },
+                  "scene": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Scene replaced"
+          },
+          "409": {
+            "description": "Revision mismatch"
+          }
+        }
+      }
+    },
+    "/v1/render-jobs:concat": {
+      "post": {
+        "operationId": "concat_renders_v5",
+        "summary": "Concatenate 2..30 completed owner render MP4s with audio continuity (zero GPU usage)",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "job_ids"
+                ],
+                "properties": {
+                  "job_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "crossfade_seconds": {
+                    "type": "number"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Concatenated synthetic ready render job created"
+          }
+        }
+      }
+    },
+    "/v1/approvals/requests": {
+      "post": {
+        "operationId": "request_approval",
+        "summary": "Create a pending owner approval request with a private one-click approval_url",
+        "responses": {
+          "201": {
+            "description": "Pending approval request with approval_url"
+          }
+        }
+      }
+    },
+    "/v1/approvals/requests/{request_id}": {
+      "get": {
+        "operationId": "get_approval_request",
+        "summary": "Read owner approval request status and bound approval_token once approved",
+        "responses": {
+          "200": {
+            "description": "Approval request state"
+          }
+        }
+      }
+    },
+    "/v1/approvals/click/{token}": {
+      "get": {
+        "summary": "One-click private owner approval HTML confirmation page",
+        "responses": {
+          "200": {
+            "description": "HTML approval page"
+          }
+        }
+      },
+      "post": {
+        "summary": "Confirm one-click owner approval with CSRF nonce",
+        "responses": {
+          "200": {
+            "description": "Approved"
+          }
+        }
+      }
+    },
+    "/v1/projects:from-asset": {
+      "post": {
+        "operationId": "create_project_v5_from_asset",
+        "summary": "Create an editable V5 project from an uploaded/registered .json timeline asset",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "timeline_asset"
+                ],
+                "properties": {
+                  "timeline_asset": {
+                    "type": "string"
+                  },
+                  "schema_version": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Project created from timeline asset"
+          }
+        }
+      }
+    }
+  },
+  "x-phase11-1-capabilities": {
+    "mixed_script_font_fallback": true,
+    "geographic_map_layer": true,
+    "text_backdrop_scrim": true,
+    "multiband_fft_spectrum_8band": true,
+    "pixel_visual_audit": true,
+    "safe_margin_auto_layout": true,
+    "gpu_motion_trails": true,
+    "flow_preroll_3d": true,
+    "studio_ground_material_3d": true
+  }
+}

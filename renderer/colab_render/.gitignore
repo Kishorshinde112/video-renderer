@@ -1,0 +1,10 @@
+.venv/
+outputs/
+.pytest_cache/
+__pycache__/
+*.pyc
+boards/
+*.pre_*
+*.prelibs
+*.premux
+*.pre_egl

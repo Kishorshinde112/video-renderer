@@ -1,0 +1,12 @@
+[Unit]
+Description=Reap orphaned owned Colab GPU runtimes when no local render is active
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=user
+WorkingDirectory=/opt/video-renderer/renderer/colab_render
+Environment=COLAB_RENDER_DIR=/opt/video-renderer/renderer/colab_render
+Environment=COLAB_ADC_PATH=/etc/video-renderer/colab_adc.json
+Environment=COLAB_WATCHDOG_LOG=/var/log/video-renderer/colab-watchdog.log
+ExecStart=/opt/video-renderer/renderer/colab_render/reap-orphans.sh

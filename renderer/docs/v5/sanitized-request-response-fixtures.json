@@ -1,0 +1,204 @@
+{
+  "schema": "sanitized_v5_mcp_fixtures_v1",
+  "note": "All API keys, proposal tokens, approval tokens, project IDs, and URLs are synthetic placeholders.",
+  "base_url": "https://studio-v5-staging.indiannews360.live",
+  "auth_header_example": {
+    "X-API-Key": "<REDACTED_N8N_ADAPTER_API_KEY>"
+  },
+  "fixtures": [
+    {
+      "tool": "get_timeline_schema",
+      "method": "GET",
+      "path": "/v1/timeline-schema",
+      "request": null,
+      "response_status": 200,
+      "response": {
+        "schema_version": "5.0.0",
+        "capabilities": {
+          "mixed_script_font_fallback": true,
+          "geographic_map_layer": true,
+          "text_backdrop_scrim": true,
+          "multiband_fft_spectrum_8band": true,
+          "pixel_visual_audit": true,
+          "safe_margin_auto_layout": true,
+          "gpu_motion_trails": true,
+          "strict_renderer": true
+        }
+      }
+    },
+    {
+      "tool": "validate_timeline",
+      "method": "POST",
+      "path": "/v1/timelines:validate",
+      "request": {
+        "schema_version": "5.0.0",
+        "timeline": {
+          "schema_version": "5.0.0",
+          "title": "Sample Map Documentary",
+          "width": 1920,
+          "height": 1080,
+          "fps": 30,
+          "scenes": [
+            {
+              "scene_id": "sc_map_01",
+              "duration_frames": 90,
+              "renderer": "2d",
+              "layers": [
+                {
+                  "layer_id": "l_title",
+                  "type": "text",
+                  "start_frame": 0,
+                  "end_frame": 90,
+                  "text": "कोंकण · Konkan | 1684",
+                  "color": "#FFF6E3",
+                  "transform": {
+                    "x": 96,
+                    "y": 72
+                  },
+                  "text_style": {
+                    "font_size": 64,
+                    "font_weight": 700,
+                    "language": "hi",
+                    "text_backdrop": {
+                      "enabled": true,
+                      "color": "rgba(6, 18, 28, 0.80)",
+                      "gradient_scrim": true
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "response_status": 200,
+      "response": {
+        "valid": true,
+        "issues": [],
+        "requested_renderer": "2d_compositor",
+        "layout_audit": {
+          "warnings": []
+        }
+      }
+    },
+    {
+      "tool": "propose_scene_edit",
+      "method": "POST",
+      "path": "/v1/projects/proj_example_01/scene-edits:propose",
+      "request": {
+        "scene_id": "sc_hero",
+        "expected_revision": "rev_0001",
+        "patch": [
+          {
+            "op": "replace",
+            "path": "/camera/fov",
+            "value": 34
+          }
+        ]
+      },
+      "response_status": 200,
+      "response": {
+        "proposal_token": "<REDACTED_OPAQUE_PROPOSAL_TOKEN>",
+        "base_revision": "rev_0001",
+        "scene_id": "sc_hero",
+        "diff": [
+          {
+            "op": "replace",
+            "path": "/camera/fov",
+            "before_exists": true,
+            "after_exists": true,
+            "before": 40,
+            "after": 34
+          }
+        ],
+        "impact": {
+          "isolated_safe": false,
+          "reasons": [
+            "camera_change_requires_3d_plate"
+          ],
+          "affected_scene_ids": [
+            "sc_hero"
+          ],
+          "full_timeline": false
+        },
+        "expires_at": "2026-12-20T14:00:00Z"
+      }
+    },
+    {
+      "tool": "apply_scene_edit",
+      "method": "POST",
+      "path": "/v1/projects/proj_example_01/scene-edits:apply",
+      "request": {
+        "proposal_token": "<REDACTED_OPAQUE_PROPOSAL_TOKEN>",
+        "expected_revision": "rev_0001",
+        "approval_token": "<REDACTED_SEPARATE_HMAC_APPROVAL_TOKEN>"
+      },
+      "response_status": 200,
+      "response": {
+        "project_id": "proj_example_01",
+        "previous_revision": "rev_0001",
+        "revision": "rev_0002",
+        "scene_id": "sc_hero",
+        "status": "applied"
+      }
+    },
+    {
+      "tool": "get_quality_report",
+      "method": "GET",
+      "path": "/v1/render-jobs/job_example_01/quality-report",
+      "request": null,
+      "response_status": 200,
+      "response": {
+        "job_id": "job_example_01",
+        "objective_checks": {
+          "passed": true,
+          "has_errors": false,
+          "issue_count": 0,
+          "issues": [],
+          "metrics": {
+            "pixel_audit_sampled_frames": 3,
+            "pixel_audit_issue_count": 0,
+            "pixel_edge_clip_events": 0,
+            "empty_frames": 0,
+            "decode_check_passed": true,
+            "audio_clipping": false,
+            "av_sync_drift_ms": 0.0,
+            "requested_renderer": "2d_compositor",
+            "actual_renderer": "moderngl_gpu_compositor"
+          }
+        },
+        "subjective_critique_slot": {
+          "provided_by": "external_ai_agent",
+          "automated_subjective_claims": false
+        },
+        "polish_budget": {
+          "current_pass": 0,
+          "max_polish_passes": 2,
+          "remaining_passes": 2,
+          "can_propose_polish": false
+        }
+      }
+    },
+    {
+      "tool": "render_scene_preview",
+      "method": "POST",
+      "path": "/v1/projects/proj_example_01/scene-previews",
+      "headers": {
+        "Idempotency-Key": "req_example_001"
+      },
+      "request": {
+        "proposal_token": "<REDACTED_OPAQUE_PROPOSAL_TOKEN>",
+        "scope": "isolated",
+        "request_id": "req_example_001",
+        "allow_full_timeline": false
+      },
+      "response_status": 503,
+      "response": {
+        "error": {
+          "code": "RENDERER_UNAVAILABLE",
+          "message": "Colab GPU dispatch disabled on staging (STUDIO_ALLOW_REAL_GPU=0); zero CPU fallback."
+        }
+      }
+    }
+  ]
+}

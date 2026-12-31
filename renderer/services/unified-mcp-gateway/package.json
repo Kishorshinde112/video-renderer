@@ -1,0 +1,14 @@
+{
+  "name": "unified-mcp-gateway",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Single unified MCP gateway routing 49 generation/editing/control tools to n8n and 4 multimodal inspection tools + MCP Resources directly to native Studio V5.",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test tests/gateway.test.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3"
+  }
+}

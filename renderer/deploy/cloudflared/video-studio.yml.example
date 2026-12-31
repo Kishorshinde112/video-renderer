@@ -1,0 +1,8 @@
+# Copy to ~/.cloudflared/video-studio.yml (or /etc/cloudflared/video-studio.yml)
+# Create a tunnel first: cloudflared tunnel create video-studio
+tunnel: REPLACE-WITH-TUNNEL-UUID
+credentials-file: /home/user/.cloudflared/REPLACE-WITH-TUNNEL-UUID.json
+ingress:
+  - hostname: your-studio-domain.example
+    service: http://127.0.0.1:8788
+  - service: http_status:404

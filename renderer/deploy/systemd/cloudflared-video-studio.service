@@ -1,0 +1,15 @@
+[Unit]
+Description=Cloudflare Tunnel for Video Studio V5 Renderer
+After=network-online.target video-studio-v5.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=user
+WorkingDirectory=/opt/video-renderer/renderer
+ExecStart=/usr/local/bin/cloudflared tunnel --no-autoupdate --config /etc/cloudflared/video-studio.yml run video-studio
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

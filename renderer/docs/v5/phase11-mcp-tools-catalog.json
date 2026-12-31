@@ -1,0 +1,321 @@
+{
+  "catalog_version": "5.4.0-staging",
+  "base_url": "https://studio-v5-staging.indiannews360.live",
+  "auth": {
+    "header": "X-API-Key",
+    "note": "Ordinary MCP adapter key; /v1/approvals/* requires separate approval issuer credential."
+  },
+  "new_phase11_tools": [
+    {
+      "tool": "get_creative_capabilities",
+      "method": "GET",
+      "path": "/v1/creative/capabilities",
+      "read_only": true,
+      "params": {}
+    },
+    {
+      "tool": "create_storyboard",
+      "method": "POST",
+      "path": "/v1/storyboards",
+      "read_only": false,
+      "params": {
+        "storyboard": "object (StoryboardV5)",
+        "project_id": "string?",
+        "compile_timeline": "boolean?"
+      }
+    },
+    {
+      "tool": "validate_storyboard",
+      "method": "POST",
+      "path": "/v1/storyboards:validate",
+      "read_only": true,
+      "params": {
+        "storyboard": "object (StoryboardV5)"
+      }
+    },
+    {
+      "tool": "get_asset_catalog",
+      "method": "GET",
+      "path": "/v1/assets",
+      "read_only": true,
+      "params": {
+        "kind": "string?",
+        "query": "string?",
+        "tag": "string?"
+      }
+    },
+    {
+      "tool": "register_asset",
+      "method": "POST",
+      "path": "/v1/assets",
+      "read_only": false,
+      "params": {
+        "name": "string",
+        "kind": "string?",
+        "tags": "string[]?",
+        "content_base64": "string?",
+        "library_filename": "string?"
+      }
+    },
+    {
+      "tool": "analyze_reference",
+      "method": "POST",
+      "path": "/v1/references:analyze",
+      "read_only": false,
+      "params": {
+        "asset_id": "string?",
+        "library_filename": "string?"
+      }
+    },
+    {
+      "tool": "get_scene",
+      "method": "GET",
+      "path": "/v1/projects/:id/scenes/:sceneId",
+      "read_only": true,
+      "params": {
+        "project_id": "string",
+        "scene_id": "string"
+      }
+    },
+    {
+      "tool": "get_layer",
+      "method": "GET",
+      "path": "/v1/projects/:id/scenes/:sceneId/layers/:layerId",
+      "read_only": true,
+      "params": {
+        "project_id": "string",
+        "scene_id": "string",
+        "layer_id": "string"
+      }
+    },
+    {
+      "tool": "propose_layer_edit",
+      "method": "POST",
+      "path": "/v1/projects/:id/layer-edits:propose",
+      "read_only": false,
+      "approval_required_to_apply": true,
+      "params": {
+        "project_id": "string",
+        "scene_id": "string",
+        "layer_id": "string",
+        "expected_revision": "string",
+        "updates": "object"
+      }
+    },
+    {
+      "tool": "propose_keyframe_edit",
+      "method": "POST",
+      "path": "/v1/projects/:id/keyframe-edits:propose",
+      "read_only": false,
+      "approval_required_to_apply": true,
+      "params": {
+        "project_id": "string",
+        "scene_id": "string",
+        "layer_id": "string",
+        "property": "string",
+        "expected_revision": "string",
+        "op": "add|replace|remove",
+        "track": "object?"
+      }
+    },
+    {
+      "tool": "propose_camera_edit",
+      "method": "POST",
+      "path": "/v1/projects/:id/camera-edits:propose",
+      "read_only": false,
+      "approval_required_to_apply": true,
+      "params": {
+        "project_id": "string",
+        "scene_id": "string",
+        "expected_revision": "string",
+        "camera_updates": "object"
+      }
+    },
+    {
+      "tool": "propose_audio_edit",
+      "method": "POST",
+      "path": "/v1/projects/:id/audio-edits:propose",
+      "read_only": false,
+      "approval_required_to_apply": true,
+      "params": {
+        "project_id": "string",
+        "expected_revision": "string",
+        "audio_tracks": "array?",
+        "master_audio": "object?"
+      }
+    },
+    {
+      "tool": "inspect_frame",
+      "method": "POST",
+      "path": "/v1/render-jobs/:id/inspect-frame",
+      "read_only": false,
+      "params": {
+        "job_id": "string",
+        "frame": "int?",
+        "timestamp_seconds": "number?"
+      }
+    },
+    {
+      "tool": "inspect_frame_range",
+      "method": "POST",
+      "path": "/v1/render-jobs/:id/inspect-range",
+      "read_only": false,
+      "params": {
+        "job_id": "string",
+        "contact_sheet": "boolean?",
+        "sample_count": "int? (1..36, default 9)",
+        "start_frame": "int?",
+        "end_frame": "int?",
+        "step": "int?",
+        "start_seconds": "number?",
+        "end_seconds": "number?",
+        "frames": "int[]? (1..36, exact order preserved)",
+        "include_clip": "boolean?",
+        "include_audio": "boolean? (default true when include_clip=true)"
+      }
+    },
+    {
+      "tool": "get_audio_preview",
+      "method": "POST",
+      "path": "/v1/render-jobs/:id/audio-preview",
+      "read_only": false,
+      "params": {
+        "job_id": "string",
+        "start_seconds": "number?",
+        "duration_seconds": "number?"
+      }
+    },
+    {
+      "tool": "get_quality_report",
+      "method": "GET",
+      "path": "/v1/render-jobs/:id/quality-report",
+      "read_only": true,
+      "params": {
+        "job_id": "string"
+      }
+    },
+    {
+      "tool": "compare_revisions",
+      "method": "POST",
+      "path": "/v1/projects/:id/revisions:compare",
+      "read_only": true,
+      "params": {
+        "project_id": "string",
+        "from_revision": "string",
+        "to_revision": "string"
+      }
+    },
+    {
+      "tool": "rollback_project",
+      "method": "POST",
+      "path": "/v1/projects/:id/rollback",
+      "read_only": false,
+      "approval_required_to_apply": true,
+      "params": {
+        "project_id": "string",
+        "target_revision": "string",
+        "expected_revision": "string",
+        "approval_token": "string"
+      }
+    }
+  ],
+  "reused_existing_tools": [
+    "get_timeline_schema",
+    "validate_timeline",
+    "get_project_v5",
+    "propose_scene_edit",
+    "render_scene_preview",
+    "apply_scene_edit",
+    "get_render_result",
+    "issue_result_link",
+    "get_gpu_status",
+    "get_render_capabilities",
+    "get_worker_status",
+    "estimate_render_cost",
+    "get_render_progress",
+    "cancel_render",
+    "resume_render",
+    "inspect_render_frames",
+    "get_frame_comparison",
+    "get_render_metrics",
+    "get_cache_status"
+  ],
+  "error_codes": [
+    "400 INVALID_INPUT",
+    "401 UNAUTHENTICATED",
+    "403 APPROVAL_REQUIRED",
+    "404 PROJECT_NOT_FOUND",
+    "404 JOB_NOT_FOUND",
+    "409 STALE_REVISION",
+    "409 PROJECT_BUSY",
+    "409 REQUEST_CONFLICT",
+    "410 PROPOSAL_EXPIRED",
+    "422 INVALID_SPEC",
+    "422 CONTEXT_REQUIRED",
+    "422 FULL_PREVIEW_REQUIRED",
+    "429 RATE_LIMITED",
+    "503 RENDERER_UNAVAILABLE"
+  ],
+  "total_registered_v5_mcp_tools": 37,
+  "schema_version": "5.0.0",
+  "api_version": "5.5.0-staging",
+  "phase11_1_additions": {
+    "layer_types_added": [
+      "map_geo"
+    ],
+    "procedural_shapes_added": [
+      "spectrum_bars",
+      "radial_spectrum"
+    ],
+    "audio_reactive_properties_added": [
+      "wave_amp",
+      "arc_end"
+    ],
+    "text_style_fields_added": [
+      "text_backdrop",
+      "text_path.align"
+    ],
+    "layer_fields_added": [
+      "safe_margin_clamp"
+    ],
+    "validator_codes_added": [
+      "MISSING_GLYPH",
+      "VIEWPORT_OVERFLOW",
+      "CAMERA_CROP_RISK",
+      "MOTION_BLUR_BOUNDS_OVERFLOW",
+      "PATH_LABEL_COLLISION",
+      "UI_TEXT_COLLISION"
+    ],
+    "pixel_audit_codes": [
+      "PIXEL_LOW_CONTRAST",
+      "PIXEL_EDGE_CLIP",
+      "PIXEL_INVISIBLE_LAYER",
+      "PIXEL_EMPTY_FRAME",
+      "MISSING_GLYPH"
+    ],
+    "environment_3d_fields_added": [
+      "flow_preroll",
+      "flow_density",
+      "ground_color",
+      "ground_roughness",
+      "ground_metallic",
+      "exposure"
+    ]
+  },
+  "gpu_only_mode": {
+    "backend": "colab",
+    "allow_real_gpu": true,
+    "allow_blender": false,
+    "default_gpu": "T4",
+    "strict_no_cpu_fallback": true,
+    "total_mcp_tools": 50,
+    "v5_mcp_tools": 40,
+    "legacy_mcp_tools": 10,
+    "new_v5_mcp_tools": [
+      "create_project_v5",
+      "replace_project_timeline",
+      "render_project_v5"
+    ],
+    "v5_asset_bundling": true
+  }
+}
